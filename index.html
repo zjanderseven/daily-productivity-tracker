@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#4f46e5">
+<meta name="description" content="Track daily goals, productivity percentages, grades, streaks, and trends.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<title>Daily Productivity Tracker</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--text:#172033;--muted:#667085;--line:#e5e7eb;--accent:#4f46e5;--accent2:#eef2ff;--good:#16a34a;--danger:#dc2626}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+.container{max-width:1050px;margin:auto;padding:28px 18px 50px}.header{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:22px}
+h1{margin:0;font-size:30px}.subtitle{color:var(--muted);margin-top:5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 5px 18px rgba(16,24,40,.04);margin-bottom:18px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.date{font-weight:700;font-size:17px}.btn{border:0;border-radius:11px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}.btn.secondary{background:#f1f3f7;color:var(--text)}.btn.danger{background:#fee2e2;color:#991b1b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.goal-row{display:flex;gap:9px;margin:9px 0;align-items:center}.goal-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}.goal-row .goal-text{flex:1;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:15px}.goal-row.done .goal-text{text-decoration:line-through;opacity:.6}.remove{border:0;background:#fef2f2;color:#b91c1c;border-radius:10px;width:42px;height:42px;cursor:pointer}.goal-summary{margin-top:13px;padding:11px 13px;border-radius:11px;background:#f8fafc;color:var(--muted);font-weight:700}
+.add{background:var(--accent2);color:#3730a3;border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:pointer}
+.score-area{display:grid;grid-template-columns:1fr 1fr;gap:18px}.score-box{text-align:center;border:1px solid var(--line);border-radius:14px;padding:16px}.big{font-size:42px;font-weight:800;margin:4px}.grade{font-size:28px;font-weight:800}.range{width:100%}
+textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:11px;padding:12px;font:inherit;resize:vertical}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#f8fafc;border-radius:13px;padding:14px}.stat b{display:block;font-size:23px}.stat span{color:var(--muted);font-size:13px}
+canvas{width:100%;height:300px;display:block}.history{overflow:auto}.history table{width:100%;border-collapse:collapse}.history th,.history td{text-align:left;padding:11px;border-bottom:1px solid var(--line);white-space:nowrap}.pill{display:inline-block;padding:4px 9px;border-radius:999px;background:var(--accent2);font-weight:700}
+@media(max-width:720px){.grid,.score-area{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.header{align-items:flex-start;flex-direction:column}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <button id="installBtn" class="btn" style="display:none" onclick="installApp()">Install App</button>
+    <div><h1>Daily Productivity Tracker</h1><div class="subtitle">Set your priorities. Score the day. Watch your consistency improve.</div></div>
+    <div class="controls"><button class="btn secondary" onclick="changeDay(-1)">←</button><div class="date" id="dateLabel"></div><button class="btn secondary" onclick="changeDay(1)">→</button><button class="btn" onclick="goToday()">Today</button></div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Today's Goals</h2>
+      <p class="subtitle">Check off each goal as you complete it. Your daily percentage and grade are calculated automatically.</p>
+      <div id="goals"></div>
+      <button class="add" onclick="addGoal()">+ Add goal</button>
+      <div class="goal-summary" id="goalSummary"></div>
+    </section>
+
+    <section class="card">
+      <h2>Daily Score</h2>
+      <div class="score-area">
+        <div class="score-box"><div class="subtitle">Productivity</div><div class="big" id="pctValue">0%</div><div class="subtitle">Calculated from completed goals</div></div>
+        <div class="score-box"><div class="subtitle">Letter Grade</div><div class="grade" id="grade">B</div><div class="subtitle" id="gradeHint">Solid day — room to improve.</div></div>
+      </div>
+      <p class="subtitle">Your score is calculated automatically from the percentage of meaningful goals you complete.</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Reflection</h2>
+    <textarea id="reflection" placeholder="What went well? What got in the way? What will you do differently tomorrow?"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Productivity Trend</h2>
+    <div class="stats">
+      <div class="stat"><span>Average</span><b id="avg">—</b></div>
+      <div class="stat"><span>Best day</span><b id="best">—</b></div>
+      <div class="stat"><span>Days tracked</span><b id="days">0</b></div>
+      <div class="stat"><span>Current streak</span><b id="streak">0</b></div>
+    </div>
+    <canvas id="chart" width="1000" height="300"></canvas>
+  </section>
+
+  <section class="card history">
+    <h2>History</h2>
+    <table><thead><tr><th>Date</th><th>Goals</th><th>Completed</th><th>Score</th><th>Grade</th></tr></thead><tbody id="history"></tbody></table>
+  </section>
+
+  <div class="controls">
+    <button class="btn" onclick="saveDay()">Save Day</button>
+    <button class="btn secondary" onclick="exportData()">Export Data</button>
+    <button class="btn danger" onclick="clearAll()">Clear All Data</button>
+  </div>
+</div>
+
+<script>
+const KEY="dailyProductivityTrackerV1";
+let data=JSON.parse(localStorage.getItem(KEY)||"{}");
+let selected=new Date(); selected.setHours(12,0,0,0);
+const iso=d=>d.toISOString().slice(0,10);
+function fmt(d){return d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric",year:"numeric"});}
+function blank(){return {goals:[{text:"",done:false}],reflection:""}}
+function current(){let k=iso(selected); if(!data[k]) data[k]=blank(); return data[k]}
+function scoreFor(d){let valid=d.goals.filter(g=>g.text.trim()); return valid.length?Math.round(valid.filter(g=>g.done).length/valid.length*100):0}
+function grade(s,n){if(!n)return "—";return s>=90?"A":s>=80?"B":s>=70?"C":s>=60?"D":"F"}
+function hint(g){return {A:"Excellent day — you executed at a high level.",B:"Solid day — room to improve.",C:"Decent progress — identify the biggest bottleneck.",D:"Rough day — focus on one or two priorities tomorrow.",F:"Reset and start small tomorrow."}[g]}
+function render(){
+ document.getElementById("dateLabel").textContent=fmt(selected);
+ let d=current();
+ document.getElementById("goals").innerHTML="";
+ d.goals.forEach((g,i)=>addGoal(g,i));
+ let valid=d.goals.filter(g=>g.text.trim()), completed=valid.filter(g=>g.done).length, score=scoreFor(d), gr=grade(score,valid.length);
+ document.getElementById("goalCount").textContent=completed+" / "+valid.length;
+ document.getElementById("pctValue").textContent=score+"%";
+ document.getElementById("grade").textContent=gr;
+ document.getElementById("gradeHint").textContent=valid.length?hint(gr):"Add goals to receive a grade.";
+ document.getElementById("completionHint").textContent=valid.length?(valid.length-completed)+" goal"+(valid.length-completed===1?"":"s")+" remaining.":"Add goals to begin.";
+ document.getElementById("reflection").value=d.reflection||"";
+ renderStats(); drawChart(); renderHistory();
+}
+function addGoal(goal={text:"",done:false},index=null){
+ let wrap=document.createElement("div"); wrap.className="goal-row";
+ let check=document.createElement("input"); check.type="checkbox"; check.checked=!!goal.done; check.style.cssText="width:22px;height:22px;margin-top:9px;cursor:pointer";
+ let input=document.createElement("input"); input.placeholder="e.g., Finish client notes"; input.value=goal.text||"";
+ input.oninput=()=>{let d=current(),i=index===null?d.goals.length-1:index; d.goals[i].text=input.value; saveSilent();render()};
+ check.onchange=()=>{let d=current(),i=index===null?d.goals.length-1:index; d.goals[i].done=check.checked; saveSilent();render()};
+ let btn=document.createElement("button"); btn.className="remove"; btn.textContent="×"; btn.onclick=()=>{let d=current();d.goals.splice(index===null?d.goals.length-1:index,1);if(!d.goals.length)d.goals=[{text:"",done:false}];saveSilent();render()};
+ wrap.append(check,input,btn);document.getElementById("goals").appendChild(wrap);
+}
+function saveDay(){current().reflection=document.getElementById("reflection").value; updateScore(); saveSilent(); alert("Day saved.");}
+function saveSilent(){localStorage.setItem(KEY,JSON.stringify(data))}
+function changeDay(n){selected.setDate(selected.getDate()+n);render()}
+function goToday(){selected=new Date();selected.setHours(12,0,0,0);render()}
+function entries(){
+ return Object.entries(data).filter(([k,v])=>v&&v.goals).map(([k,v])=>{
+   v=normalize(v); let g=v.goals.filter(x=>(x.text||"").trim()), done=g.filter(x=>x.done).length;
+   return [k,{...v,score:g.length?Math.round(done/g.length*100):0}];
+ }).sort((a,b)=>a[0].localeCompare(b[0]))
+}
+function renderStats(){
+ let e=entries(), vals=e.map(x=>scoreFor(x[1])).filter((v,i)=>xHasGoals(e[i][1]));
+ document.getElementById("days").textContent=e.length;
+ document.getElementById("avg").textContent=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length)+"%":"—";
+ document.getElementById("best").textContent=vals.length?Math.max(...vals)+"%":"—";
+ let streak=0,d=new Date();d.setHours(12,0,0,0);
+ while(data[iso(d)] && xHasGoals(data[iso(d)])){streak++;d.setDate(d.getDate()-1)}
+ document.getElementById("streak").textContent=streak;
+}
+function xHasGoals(v){return v&&Array.isArray(v.goals)&&v.goals.some(g=>g.text.trim())}
+function drawChart(){
+ let c=document.getElementById("chart"),ctx=c.getContext("2d"),w=c.width=c.clientWidth*devicePixelRatio,h=c.height=300*devicePixelRatio;
+ ctx.clearRect(0,0,w,h);ctx.font=(12*devicePixelRatio)+"px system-ui";
+ let e=entries().slice(-30); if(!e.length){ctx.fillStyle="#667085";ctx.fillText("Save a few days to see your productivity trend.",20*devicePixelRatio,50*devicePixelRatio);return}
+ let pad=45*devicePixelRatio, cw=w-pad*1.4,ch=h-pad*1.5;
+ ctx.strokeStyle="#e5e7eb";ctx.lineWidth=1*devicePixelRatio;
+ for(let y=0;y<=100;y+=20){let yy=pad+ch*(1-y/100);ctx.beginPath();ctx.moveTo(pad,yy);ctx.lineTo(pad+cw,yy);ctx.stroke();ctx.fillStyle="#667085";ctx.fillText(y+"%",8*devicePixelRatio,yy+4*devicePixelRatio)}
+ ctx.strokeStyle="#4f46e5";ctx.lineWidth=3*devicePixelRatio;ctx.beginPath();
+ e.forEach(([k,v],i)=>{let x=pad+(e.length===1?cw/2:cw*i/(e.length-1)),y=pad+ch*(1-scoreFor(v)/100);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+ ctx.stroke();
+ e.forEach(([k,v],i)=>{let x=pad+(e.length===1?cw/2:cw*i/(e.length-1)),y=pad+ch*(1-scoreFor(v)/100);ctx.fillStyle="#4f46e5";ctx.beginPath();ctx.arc(x,y,4*devicePixelRatio,0,Math.PI*2);ctx.fill(); if(i%Math.max(1,Math.ceil(e.length/8))===0){ctx.fillStyle="#667085";ctx.fillText(k.slice(5),x-12*devicePixelRatio,h-10*devicePixelRatio)}});
+}
+function renderHistory(){
+ let body=document.getElementById("history");body.innerHTML="";
+ entries().reverse().forEach(([k,v])=>{
+  let tr=document.createElement("tr"), goals=v.goals.filter(g=>g.text.trim()), completed=goals.filter(g=>g.done).length, score=scoreFor(v), gr=grade(score,goals.length);
+  [k,goals.length,completed+" / "+goals.length,score+"%",gr].forEach((x,i)=>{let td=document.createElement("td");td.textContent=x;if(i===4)td.innerHTML='<span class="pill">'+x+'</span>';tr.appendChild(td)});body.appendChild(tr);
+ });
+}
+document.getElementById("reflection").value=d.reflection||"";
+ renderStats(); drawChart(); renderHistory();
+}
+function addGoal(goal={text:"",done:false},index=null){
+ let wrap=document.createElement("div"); wrap.className="goal-row";
+ let check=document.createElement("input"); check.type="checkbox"; check.checked=!!goal.done; check.style.cssText="width:22px;height:22px;margin-top:9px;cursor:pointer";
+ let input=document.createElement("input"); input.placeholder="e.g., Finish client notes"; input.value=goal.text||"";
+ input.oninput=()=>{let d=current(),i=index===null?d.goals.length-1:index; d.goals[i].text=input.value; saveSilent();render()};
+ check.onchange=()=>{let d=current(),i=index===null?d.goals.length-1:index; d.goals[i].done=check.checked; saveSilent();render()};
+ let btn=document.createElement("button"); btn.className="remove"; btn.textContent="×"; btn.onclick=()=>{let d=current();d.goals.splice(index===null?d.goals.length-1:index,1);if(!d.goals.length)d.goals=[{text:"",done:false}];saveSilent();render()};
+ wrap.append(check,input,btn);document.getElementById("goals").appendChild(wrap);
+}
+function saveDay(){current().reflection=document.getElementById("reflection").value; updateScore(); saveSilent(); alert("Day saved.");}
+function saveSilent(){localStorage.setItem(KEY,JSON.stringify(data))}
+function changeDay(n){selected.setDate(selected.getDate()+n);render()}
+function goToday(){selected=new Date();selected.setHours(12,0,0,0);render()}
+function entries(){
+ return Object.entries(data).filter(([k,v])=>v&&v.goals).map(([k,v])=>{
+   v=normalize(v); let g=v.goals.filter(x=>(x.text||"").trim()), done=g.filter(x=>x.done).length;
+   return [k,{...v,score:g.length?Math.round(done/g.length*100):0}];
+ }).sort((a,b)=>a[0].localeCompare(b[0]))
+}
+function renderStats(){
+ let e=entries(), vals=e.map(x=>scoreFor(x[1])).filter((v,i)=>xHasGoals(e[i][1]));
+ document.getElementById("days").textContent=e.length;
+ document.getElementById("avg").textContent=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length)+"%":"—";
+ document.getElementById("best").textContent=vals.length?Math.max(...vals)+"%":"—";
+ let streak=0,d=new Date();d.setHours(12,0,0,0);
+ while(data[iso(d)] && xHasGoals(data[iso(d)])){streak++;d.setDate(d.getDate()-1)}
+ document.getElementById("streak").textContent=streak;
+}
+function xHasGoals(v){return v&&Array.isArray(v.goals)&&v.goals.some(g=>g.text.trim())}
+function drawChart(){
+ let c=document.getElementById("chart"),ctx=c.getContext("2d"),w=c.width=c.clientWidth*devicePixelRatio,h=c.height=300*devicePixelRatio;
+ ctx.clearRect(0,0,w,h);ctx.font=(12*devicePixelRatio)+"px system-ui";
+ let e=entries().slice(-30); if(!e.length){ctx.fillStyle="#667085";ctx.fillText("Save a few days to see your productivity trend.",20*devicePixelRatio,50*devicePixelRatio);return}
+ let pad=45*devicePixelRatio, cw=w-pad*1.4,ch=h-pad*1.5;
+ ctx.strokeStyle="#e5e7eb";ctx.lineWidth=1*devicePixelRatio;
+ for(let y=0;y<=100;y+=20){let yy=pad+ch*(1-y/100);ctx.beginPath();ctx.moveTo(pad,yy);ctx.lineTo(pad+cw,yy);ctx.stroke();ctx.fillStyle="#667085";ctx.fillText(y+"%",8*devicePixelRatio,yy+4*devicePixelRatio)}
+ ctx.strokeStyle="#4f46e5";ctx.lineWidth=3*devicePixelRatio;ctx.beginPath();
+ e.forEach(([k,v],i)=>{let x=pad+(e.length===1?cw/2:cw*i/(e.length-1)),y=pad+ch*(1-scoreFor(v)/100);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+ ctx.stroke();
+ e.forEach(([k,v],i)=>{let x=pad+(e.length===1?cw/2:cw*i/(e.length-1)),y=pad+ch*(1-scoreFor(v)/100);ctx.fillStyle="#4f46e5";ctx.beginPath();ctx.arc(x,y,4*devicePixelRatio,0,Math.PI*2);ctx.fill(); if(i%Math.max(1,Math.ceil(e.length/8))===0){ctx.fillStyle="#667085";ctx.fillText(k.slice(5),x-12*devicePixelRatio,h-10*devicePixelRatio)}});
+}
+function renderHistory(){
+ let body=document.getElementById("history");body.innerHTML="";
+ entries().reverse().forEach(([k,v])=>{
+  v=normalize(v); let tr=document.createElement("tr"), meaningful=v.goals.filter(g=>(g.text||"").trim()), total=meaningful.length, completed=meaningful.filter(g=>g.done).length;
+  let score=total?Math.round(completed/total*100):0;
+  [k,total,completed,score+"%",grade(score)].forEach((x,i)=>{let td=document.createElement("td");td.textContent=x;if(i===4)td.innerHTML='<span class="pill">'+x+'</span>';tr.appendChild(td)});body.appendChild(tr);
+ });
+}
+document.getElementById("reflection").addEventListener("input",()=>{current().reflection=document.getElementById("reflection").value;saveSilent()});
+function exportData(){let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="productivity-data.json";a.click()}
+function clearAll(){if(confirm("Delete all productivity data? This cannot be undone.")){data={};saveSilent();render()}}
+window.addEventListener("resize",drawChart); render();
+
+let deferredInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault(); deferredInstallPrompt=e;
+  const b=document.getElementById("installBtn"); if(b) b.style.display="inline-block";
+});
+async function installApp(){
+  if(!deferredInstallPrompt)return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt=null;
+  document.getElementById("installBtn").style.display="none";
+}
+window.addEventListener("appinstalled",()=>{
+  const b=document.getElementById("installBtn"); if(b) b.style.display="none";
+});
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
+}
+
+</script>
+</body>
+</html>
