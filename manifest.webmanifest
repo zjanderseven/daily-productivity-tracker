@@ -1,7 +1,7 @@
 {
   "name": "Daily Productivity Tracker",
   "short_name": "Productivity",
-  "description": "Track daily goals, productivity percentages, grades, streaks, and trends.",
+  "description": "Track daily goals, productivity, grades, streaks, and trends.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

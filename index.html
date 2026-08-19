@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#4f46e5">
-<meta name="description" content="Track daily goals, productivity percentages, grades, streaks, and trends.">
+<meta name="description" content="Track daily goals, productivity, grades, streaks, and trends.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <title>Daily Productivity Tracker</title>
@@ -26,8 +26,7 @@ canvas{width:100%;height:300px;display:block}.history{overflow:auto}.history tab
 </head>
 <body>
 <div class="container">
-  <div class="header">
-    <button id="installBtn" class="btn" style="display:none" onclick="installApp()">Install App</button>
+  <div class="header"><button id="installBtn" class="btn" style="display:none" onclick="installApp()">Install App</button>
     <div><h1>Daily Productivity Tracker</h1><div class="subtitle">Set your priorities. Score the day. Watch your consistency improve.</div></div>
     <div class="controls"><button class="btn secondary" onclick="changeDay(-1)">←</button><div class="date" id="dateLabel"></div><button class="btn secondary" onclick="changeDay(1)">→</button><button class="btn" onclick="goToday()">Today</button></div>
   </div>
@@ -211,21 +210,25 @@ window.addEventListener("resize",drawChart); render();
 
 let deferredInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",e=>{
-  e.preventDefault(); deferredInstallPrompt=e;
-  const b=document.getElementById("installBtn"); if(b) b.style.display="inline-block";
+  e.preventDefault();
+  deferredInstallPrompt=e;
+  const b=document.getElementById("installBtn");
+  if(b)b.style.display="inline-block";
 });
 async function installApp(){
   if(!deferredInstallPrompt)return;
   deferredInstallPrompt.prompt();
   await deferredInstallPrompt.userChoice;
   deferredInstallPrompt=null;
-  document.getElementById("installBtn").style.display="none";
+  const b=document.getElementById("installBtn");
+  if(b)b.style.display="none";
 }
 window.addEventListener("appinstalled",()=>{
-  const b=document.getElementById("installBtn"); if(b) b.style.display="none";
+  const b=document.getElementById("installBtn");
+  if(b)b.style.display="none";
 });
 if("serviceWorker" in navigator){
-  window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(console.error));
 }
 
 </script>
